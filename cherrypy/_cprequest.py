@@ -810,33 +810,6 @@ class ResponseBody(object):
         else:
             return obj._body
 
-    def __set__(self, obj, value):
-        # Convert the given value to an iterable object.
-        if six.PY3 and isinstance(value, str):
-            raise ValueError(self.unicode_err)
-
-        if isinstance(value, basestring):
-            # strings get wrapped in a list because iterating over a single
-            # item list is much faster than iterating over every character
-            # in a long string.
-            if value:
-                value = [value]
-            else:
-                # [''] doesn't evaluate to False, so replace it with [].
-                value = []
-        elif six.PY3 and isinstance(value, list):
-            # every item in a list must be bytes...
-            for i, item in enumerate(value):
-                if isinstance(item, str):
-                    raise ValueError(self.unicode_err)
-        # Don't use isinstance here; io.IOBase which has an ABC takes
-        # 1000 times as long as, say, isinstance(value, str)
-        elif hasattr(value, 'read'):
-            value = file_generator(value)
-        elif value is None:
-            value = []
-        obj._body = value
-
 
 class Response(object):
 
