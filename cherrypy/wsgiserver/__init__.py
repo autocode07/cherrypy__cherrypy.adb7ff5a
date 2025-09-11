@@ -2289,10 +2289,8 @@ class WSGIGateway(Gateway):
     """A base class to interface HTTPServer with WSGI."""
 
     def __init__(self, req):
-        self.req = req
-        self.started_response = False
-        self.env = self.get_environ()
-        self.remaining_bytes_out = None
+        """TODO: Implement this function"""
+        pass
 
     def get_environ(self):
         """Return a new environ dict targeting the given wsgi.version"""
