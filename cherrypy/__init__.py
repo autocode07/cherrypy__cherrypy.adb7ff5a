@@ -208,8 +208,8 @@ class _Serving(_local):
     and any threads which are not receiving HTTP requests, this is None."""
 
     def load(self, request, response):
-        self.request = request
-        self.response = response
+        """TODO: Implement this function"""
+        pass
 
     def clear(self):
         """Remove all attributes of self."""
