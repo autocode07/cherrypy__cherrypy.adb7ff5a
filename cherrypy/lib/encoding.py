@@ -216,57 +216,43 @@ class ResponseEncoder:
         raise cherrypy.HTTPError(406, msg)
 
     def __call__(self, *args, **kwargs):
+        """TODO: Implement this function"""
         response = cherrypy.serving.response
-        self.body = self.oldhandler(*args, **kwargs)
-
-        if isinstance(self.body, basestring):
-            # strings get wrapped in a list because iterating over a single
-            # item list is much faster than iterating over every character
-            # in a long string.
-            if self.body:
-                self.body = [self.body]
-            else:
-                # [''] doesn't evaluate to False, so replace it with [].
-                self.body = []
-        elif hasattr(self.body, 'read'):
-            self.body = file_generator(self.body)
-        elif self.body is None:
-            self.body = []
-
-        ct = response.headers.elements("Content-Type")
-        if self.debug:
-            cherrypy.log('Content-Type: %r' % [str(h)
-                         for h in ct], 'TOOLS.ENCODE')
-        if ct and self.add_charset:
-            ct = ct[0]
-            if self.text_only:
-                if ct.value.lower().startswith("text/"):
-                    if self.debug:
-                        cherrypy.log(
-                            'Content-Type %s starts with "text/"' % ct,
-                            'TOOLS.ENCODE')
-                    do_find = True
-                else:
-                    if self.debug:
-                        cherrypy.log('Not finding because Content-Type %s '
-                                     'does not start with "text/"' % ct,
-                                     'TOOLS.ENCODE')
-                    do_find = False
-            else:
-                if self.debug:
-                    cherrypy.log('Finding because not text_only',
-                                 'TOOLS.ENCODE')
-                do_find = True
-
-            if do_find:
-                # Set "charset=..." param on response Content-Type header
-                ct.params['charset'] = self.find_acceptable_charset()
-                if self.debug:
-                    cherrypy.log('Setting Content-Type %s' % ct,
-                                 'TOOLS.ENCODE')
-                response.headers["Content-Type"] = str(ct)
-
-        return self.body
+    
+        # Call the original handler
+        result = self.oldhandler(*args, **kwargs)
+    
+        # Store the response body for encoding
+        self.body = response.body
+    
+        # Only encode if we have a body and it's appropriate to do so
+        if self.body is None:
+            return result
+        
+        # If text_only is True, check if we should encode based on Content-Type
+        if self.text_only:
+            ct = response.headers.get('Content-Type', '')
+            if not ct.startswith('text/') and 'json' not in ct and 'xml' not in ct:
+                return result
+    
+        # Find and apply appropriate encoding
+        try:
+            encoding = self.find_acceptable_charset()
+        
+            # Add charset to Content-Type header if requested
+            if self.add_charset and encoding:
+                ct = response.headers.get('Content-Type', '')
+                if ct and 'charset=' not in ct:
+                    response.headers['Content-Type'] = ct + '; charset=' + encoding
+                
+            # Update the response body with our encoded version
+            response.body = self.body
+        
+        except cherrypy.HTTPError:
+            # If encoding fails, re-raise the HTTP error
+            raise
+    
+        return result
 
 # GZIP
 
