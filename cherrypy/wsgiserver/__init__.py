@@ -650,14 +650,6 @@ class HTTPRequest(object):
                 "400 Bad Request", "HTTP requires CRLF terminators")
             return False
 
-        try:
-            method, uri, req_protocol = request_line.strip().split(SPACE, 2)
-            req_protocol_str = req_protocol.decode('ascii')
-            rp = int(req_protocol_str[5]), int(req_protocol_str[7])
-        except (ValueError, IndexError):
-            self.simple_response("400 Bad Request", "Malformed Request-Line")
-            return False
-
         self.uri = uri
         self.method = method
 
