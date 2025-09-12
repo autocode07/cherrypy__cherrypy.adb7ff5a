@@ -75,12 +75,6 @@ class HookMap(dict):
 
     """A map of call points to lists of callbacks (Hook objects)."""
 
-    def __new__(cls, points=None):
-        d = dict.__new__(cls)
-        for p in points or []:
-            d[p] = []
-        return d
-
     def __init__(self, *a, **kw):
         pass
 
