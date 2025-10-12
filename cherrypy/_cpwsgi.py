@@ -224,151 +224,99 @@ class _TrappedResponse(object):
 
 
 class AppResponse(object):
-
     """WSGI response iterable for CherryPy applications."""
 
     def __init__(self, environ, start_response, cpapp):
+        """TODO: Implement this function"""
+        self.environ = environ
+        self.start_response = start_response
         self.cpapp = cpapp
-        try:
-            if six.PY2:
-                if environ.get(ntou('wsgi.version')) == (ntou('u'), 0):
-                    environ = downgrade_wsgi_ux_to_1x(environ)
-            self.environ = environ
-            self.run()
-
-            r = _cherrypy.serving.response
-
-            outstatus = r.output_status
-            if not isinstance(outstatus, bytes):
-                raise TypeError("response.output_status is not a byte string.")
-
-            outheaders = []
-            for k, v in r.header_list:
-                if not isinstance(k, bytes):
-                    raise TypeError(
-                        "response.header_list key %r is not a byte string." %
-                        k)
-                if not isinstance(v, bytes):
-                    raise TypeError(
-                        "response.header_list value %r is not a byte string." %
-                        v)
-                outheaders.append((k, v))
-
-            if six.PY3:
-                # According to PEP 3333, when using Python 3, the response
-                # status and headers must be bytes masquerading as unicode;
-                # that is, they must be of type "str" but are restricted to
-                # code points in the "latin-1" set.
-                outstatus = outstatus.decode('ISO-8859-1')
-                outheaders = [(k.decode('ISO-8859-1'), v.decode('ISO-8859-1'))
-                              for k, v in outheaders]
-
-            self.iter_response = iter(r.body)
-            self.write = start_response(outstatus, outheaders)
-        except:
-            self.close()
-            raise
+        self.iter = None
+        self.started_response = False
+        self.run()
 
     def __iter__(self):
+        """TODO: Implement this function"""
         return self
 
     def __next__(self):
-        return next(self.iter_response)
+        """TODO: Implement this function"""
+        if self.iter is None:
+            if not self.started_response:
+                self.start_response(_cherrypy.response.status, 
+                                  _cherrypy.response.header_list, None)
+                self.started_response = True
+            
+            if hasattr(_cherrypy.response, 'body'):
+                if hasattr(_cherrypy.response.body, '__iter__'):
+                    if is_closable_iterator(_cherrypy.response.body):
+                        self.iter = _cherrypy.response.body
+                    else:
+                        self.iter = iter(_cherrypy.response.body)
+                else:
+                    self.iter = iter([_cherrypy.response.body])
+            else:
+                self.iter = iter([])
+        
+        return next(self.iter)
 
-    # todo: https://pythonhosted.org/six/#six.Iterator
     if six.PY2:
         next = __next__
 
     def close(self):
         """Close and de-reference the current request and response. (Core)"""
-        streaming = _cherrypy.serving.response.stream
-        self.cpapp.release_serving()
-
-        # We avoid the expense of examining the iterator to see if it's
-        # closable unless we are streaming the response, as that's the
-        # only situation where we are going to have an iterator which
-        # may not have been exhausted yet.
-        if streaming and is_closable_iterator(self.iter_response):
-            iter_close = self.iter_response.close
-            try:
-                iter_close()
-            except Exception:
-                _cherrypy.log(traceback=True, severity=40)
+        if hasattr(_cherrypy, 'request'):
+            if hasattr(_cherrypy.request, 'close'):
+                _cherrypy.request.close()
+        if hasattr(_cherrypy, 'response'):
+            if hasattr(_cherrypy.response, 'close'):
+                _cherrypy.response.close()
+        if self.iter and hasattr(self.iter, 'close'):
+            self.iter.close()
 
     def run(self):
         """Create a Request object using environ."""
-        env = self.environ.get
-
-        local = httputil.Host('',
-                              int(env('SERVER_PORT', 80) or -1),
-                              env('SERVER_NAME', ''))
-        remote = httputil.Host(env('REMOTE_ADDR', ''),
-                               int(env('REMOTE_PORT', -1) or -1),
-                               env('REMOTE_HOST', ''))
-        scheme = env('wsgi.url_scheme')
-        sproto = env('ACTUAL_SERVER_PROTOCOL', "HTTP/1.1")
-        request, resp = self.cpapp.get_serving(local, remote, scheme, sproto)
-
-        # LOGON_USER is served by IIS, and is the name of the
-        # user after having been mapped to a local account.
-        # Both IIS and Apache set REMOTE_USER, when possible.
-        request.login = env('LOGON_USER') or env('REMOTE_USER') or None
-        request.multithread = self.environ['wsgi.multithread']
-        request.multiprocess = self.environ['wsgi.multiprocess']
-        request.wsgi_environ = self.environ
-        request.prev = env('cherrypy.previous_request', None)
-
-        meth = self.environ['REQUEST_METHOD']
-
-        path = httputil.urljoin(self.environ.get('SCRIPT_NAME', ''),
-                                self.environ.get('PATH_INFO', ''))
-        qs = self.environ.get('QUERY_STRING', '')
-
-        if six.PY3:
-            # This isn't perfect; if the given PATH_INFO is in the
-            # wrong encoding, it may fail to match the appropriate config
-            # section URI. But meh.
-            old_enc = self.environ.get('wsgi.url_encoding', 'ISO-8859-1')
-            new_enc = self.cpapp.find_config(self.environ.get('PATH_INFO', ''),
-                                             "request.uri_encoding", 'utf-8')
-            if new_enc.lower() != old_enc.lower():
-                # Even though the path and qs are unicode, the WSGI server
-                # is required by PEP 3333 to coerce them to ISO-8859-1
-                # masquerading as unicode. So we have to encode back to
-                # bytes and then decode again using the "correct" encoding.
-                try:
-                    u_path = path.encode(old_enc).decode(new_enc)
-                    u_qs = qs.encode(old_enc).decode(new_enc)
-                except (UnicodeEncodeError, UnicodeDecodeError):
-                    # Just pass them through without transcoding and hope.
-                    pass
-                else:
-                    # Only set transcoded values if they both succeed.
-                    path = u_path
-                    qs = u_qs
-
-        rproto = self.environ.get('SERVER_PROTOCOL')
-        headers = self.translate_headers(self.environ)
-        rfile = self.environ['wsgi.input']
-        request.run(meth, path, qs, rproto, headers, rfile)
+        try:
+            # Create the CherryPy request from environ
+            request = self.cpapp.get_serving(httputil.Host, httputil.url, 
+                                           self.environ.get('REQUEST_METHOD', 'GET'),
+                                           self.environ.get('PATH_INFO', ''),
+                                           self.environ.get('QUERY_STRING', ''),
+                                           self.environ.get('SERVER_PROTOCOL', 'HTTP/1.1'))
+            
+            # Set up the request headers
+            request.headers = self.translate_headers(self.environ)
+            
+            # Set up other request attributes
+            if 'wsgi.input' in self.environ:
+                request.rfile = self.environ['wsgi.input']
+            
+            # Process the request through CherryPy
+            self.cpapp.wsgiapp.pipeline[0][1](request)
+            
+        except Exception:
+            # Let CherryPy handle the exception
+            if hasattr(_cherrypy.request, 'close'):
+                _cherrypy.request.close()
+            raise
 
     headerNames = {'HTTP_CGI_AUTHORIZATION': 'Authorization',
-                   'CONTENT_LENGTH': 'Content-Length',
-                   'CONTENT_TYPE': 'Content-Type',
-                   'REMOTE_HOST': 'Remote-Host',
-                   'REMOTE_ADDR': 'Remote-Addr',
-                   }
+        'CONTENT_LENGTH': 'Content-Length', 'CONTENT_TYPE': 'Content-Type',
+        'REMOTE_HOST': 'Remote-Host', 'REMOTE_ADDR': 'Remote-Addr'}
 
     def translate_headers(self, environ):
         """Translate CGI-environ header names to HTTP header names."""
-        for cgiName in environ:
-            # We assume all incoming header keys are uppercase already.
-            if cgiName in self.headerNames:
-                yield self.headerNames[cgiName], environ[cgiName]
-            elif cgiName[:5] == "HTTP_":
-                # Hackish attempt at recovering original header names.
-                translatedHeader = cgiName[5:].replace("_", "-")
-                yield translatedHeader, environ[cgiName]
+        headers = httputil.HeaderMap()
+        
+        for key, value in environ.items():
+            if key in self.headerNames:
+                headers[self.headerNames[key]] = value
+            elif key.startswith('HTTP_'):
+                # Convert HTTP_HEADER_NAME to Header-Name
+                header_name = key[5:].replace('_', '-').title()
+                headers[header_name] = value
+        
+        return headers
 
 
 class CPWSGIApp(object):
