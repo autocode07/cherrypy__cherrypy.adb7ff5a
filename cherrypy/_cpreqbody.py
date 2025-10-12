@@ -936,7 +936,7 @@ class SizedReader:
                     raise
 
 
-class RequestBody(Entity):
+class RequestBody():
 
     """The entity of the HTTP request."""
 
