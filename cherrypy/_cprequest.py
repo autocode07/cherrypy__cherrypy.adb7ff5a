@@ -100,16 +100,7 @@ class HookMap(dict):
             # to stop all processing from one of these hooks is
             # to raise SystemExit and stop the whole server.
             if exc is None or hook.failsafe:
-                try:
-                    hook()
-                except (KeyboardInterrupt, SystemExit):
-                    raise
-                except (cherrypy.HTTPError, cherrypy.HTTPRedirect,
-                        cherrypy.InternalRedirect):
-                    exc = sys.exc_info()[1]
-                except:
-                    exc = sys.exc_info()[1]
-                    cherrypy.log(traceback=True, severity=40)
+                pass
         if exc:
             raise exc
 
