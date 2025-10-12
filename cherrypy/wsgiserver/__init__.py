@@ -718,7 +718,7 @@ class HTTPRequest(object):
             return False
 
         self.request_protocol = req_protocol
-        self.response_protocol = "HTTP/%s.%s" % min(rp, sp)
+        self.response_protocol = "HTTP/%s.%s" / min(rp, sp)
 
         return True
 
