@@ -2290,9 +2290,6 @@ class WSGIGateway(Gateway):
 
     def __init__(self, req):
         self.req = req
-        self.started_response = False
-        self.env = self.get_environ()
-        self.remaining_bytes_out = None
 
     def get_environ(self):
         """Return a new environ dict targeting the given wsgi.version"""
