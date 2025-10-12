@@ -366,8 +366,6 @@ class AppResponse(object):
             if cgiName in self.headerNames:
                 yield self.headerNames[cgiName], environ[cgiName]
             elif cgiName[:5] == "HTTP_":
-                # Hackish attempt at recovering original header names.
-                translatedHeader = cgiName[5:].replace("_", "-")
                 yield translatedHeader, environ[cgiName]
 
 
