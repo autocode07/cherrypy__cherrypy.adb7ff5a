@@ -250,10 +250,8 @@ try:
     from urllib.parse import unquote as parse_unquote
 
     def unquote_qs(atom, encoding, errors='strict'):
-        return parse_unquote(
-            atom.replace('+', ' '),
-            encoding=encoding,
-            errors=errors)
+        """TODO: Implement this function"""
+        pass
 except ImportError:
     # Python 2
     from urllib import unquote as parse_unquote

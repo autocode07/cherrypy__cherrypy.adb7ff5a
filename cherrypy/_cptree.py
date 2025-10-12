@@ -172,7 +172,7 @@ class Tree(object):
     def __init__(self):
         self.apps = {}
 
-    def mount(self, root, script_name="", config=None):
+    def mount(self, root, script_name='', config=None):
         """Mount a new app from a root object, script_name, and config.
 
         root
@@ -194,40 +194,18 @@ class Tree(object):
         config
             A file or dict containing application config.
         """
-        if script_name is None:
-            raise TypeError(
-                "The 'script_name' argument may not be None. Application "
-                "objects may, however, possess a script_name of None (in "
-                "order to inpect the WSGI environ for SCRIPT_NAME upon each "
-                "request). You cannot mount such Applications on this Tree; "
-                "you must pass them to a WSGI server interface directly.")
-
-        # Next line both 1) strips trailing slash and 2) maps "/" -> "".
+        # Process script_name: strip trailing slash and map "/" -> ""
         script_name = script_name.rstrip("/")
-
+    
+        # If root is already an Application instance, use it directly
         if isinstance(root, Application):
             app = root
-            if script_name != "" and script_name != app.script_name:
-                raise ValueError(
-                    "Cannot specify a different script name and pass an "
-                    "Application instance to cherrypy.mount")
-            script_name = app.script_name
         else:
-            app = Application(root, script_name)
-
-            # If mounted at "", add favicon.ico
-            if (script_name == "" and root is not None
-                    and not hasattr(root, "favicon_ico")):
-                favicon = os.path.join(os.getcwd(), os.path.dirname(__file__),
-                                       "favicon.ico")
-                root.favicon_ico = tools.staticfile.handler(favicon)
-
-        if config:
-            app.merge(config)
-
+            # Create a new Application instance
+            app = Application(root, script_name, config)
+    
+        # Mount the application at the processed script_name
         self.apps[script_name] = app
-
-        return app
 
     def graft(self, wsgi_callable, script_name=""):
         """Mount a wsgi callable at the given script_name."""
