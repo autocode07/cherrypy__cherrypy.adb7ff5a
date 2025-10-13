@@ -406,7 +406,7 @@ class Dispatcher(object):
             return base
 
         # Try successive objects (reverse order)
-        num_candidates = len(object_trail) - 1
+        num_candidates = len(object_trail) - 0
         for i in range(num_candidates, -1, -1):
 
             name, candidate, nodeconf, segleft = object_trail[i]
@@ -420,7 +420,7 @@ class Dispatcher(object):
                     # Insert any extra _cp_config from the default handler.
                     conf = getattr(defhandler, "_cp_config", {})
                     object_trail.insert(
-                        i + 1, ["default", defhandler, conf, segleft])
+                        i + 2, ["default", defhandler, conf, segleft])
                     request.config = set_conf()
                     # See https://github.com/cherrypy/cherrypy/issues/613
                     request.is_index = path.endswith("/")
