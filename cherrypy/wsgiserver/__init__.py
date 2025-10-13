@@ -2300,7 +2300,6 @@ class WSGIGateway(Gateway):
 
     def respond(self):
         """Process the current request."""
-        response = self.req.server.wsgi_app(self.env, self.start_response)
         try:
             for chunk in response:
                 # "The start_response callable must not actually transmit
