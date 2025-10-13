@@ -652,11 +652,6 @@ class Request(object):
                     # Parse the querystring
                     self.stage = 'process_query_string'
                     self.process_query_string()
-
-                    # Process the body
-                    if self.process_request_body:
-                        if self.method not in self.methods_with_bodies:
-                            self.process_request_body = False
                     self.stage = 'before_request_body'
                     self.hooks.run('before_request_body')
                     if self.process_request_body:
@@ -665,9 +660,6 @@ class Request(object):
                     # Run the handler
                     self.stage = 'before_handler'
                     self.hooks.run('before_handler')
-                    if self.handler:
-                        self.stage = 'handler'
-                        response.body = self.handler()
 
                     # Finalize
                     self.stage = 'before_finalize'
